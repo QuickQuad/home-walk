@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c0c0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Home walk">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Home walk</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation;background:#0c0c0e;color:#f4efe6;font:400 16px/1.5 Lexend,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+main{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 max(28px,8vw)}
+h1{margin:0 0 6px;font-size:clamp(26px,4vw,44px);font-weight:600}p{margin:0 0 20px;color:#b9b2a6}
+i{display:block;width:min(320px,70vw);height:3px;background:#2a2a2e;border-radius:2px;overflow:hidden}b{display:block;height:100%;width:0;background:#e8c795;transition:width .2s}
+form{display:flex;gap:10px}form[hidden]{display:none}input{width:min(240px,50vw);height:46px;padding:0 16px;border:1px solid #4a4a50;border-radius:23px;background:#17171a;color:inherit;font:inherit;outline:none}input:focus{border-color:#e8c795}button{height:46px;padding:0 24px;border:0;border-radius:23px;background:#e8c795;color:#17130c;font:600 16px Lexend,system-ui,sans-serif;cursor:pointer}
+small{margin-top:10px;color:#b9b2a6;font-size:14px}iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0c0c0e}
+</style>
+</head>
+<body>
+<main><h1>Welcome</h1><p id="t">Opening the door</p><form id="f" hidden><input id="c" aria-label="Code" placeholder="Code" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"><button>Open</button></form><i><b id="b"></b></i><small id="n">0 %</small></main>
+<script>
+// Everything on this page is locked with AES. The code is the part of the link after the #, or it is typed in. Browsers never send that part to a server.
+const LIST = {"v":"20270102134340","salt":"vCdkJvjWGD1x0aJgFLhqmg==","turns":1500000,"test":"cTmxx0ZgqRa72gKdMdSgZsgyJePXJ6nwCpaTak9Z0Ww=","phone":{"parts":[["0baef2064581f74c02af",473426],["2150275828091c698ecd",16121338],["e9b8bc7d709bd259006c",16075528],["efc1a1ef22bcb519de04",16417782],["a62d32b27865ade59afa",6084128],["6429f9393873e8ae5a67",2067242]],"size":57239444},"pc":{"parts":[["dba757aab87f8bc746b9",473292],["785c8009b0e70f4ef6a0",16999788],["e551cdec1283a22382ac",16008720],["98b9f08e7c1a5d6a851d",16545526],["a255664ed7e52b11986b",17093212],["cec788a048ae525f0b98",16136486],["8787799dde27b0f10038",17402734],["d1c24d98bbb6bb63ba00",17127878],["80576065a66bf88a8f09",18485314],["14ad4d864d36ba028309",16444008],["d64f7aed88603cdc70a4",18813210],["4369adbf5815c86d5fe9",16942908],["48ad8588fbe0f7dd7c9a",6518714],["fdf6771ab114030a241a",2071930]],"size":197063720},"sharp":{"parts":[["49c9595ed8df16cc47f7",19432578]],"size":19432578}}
+const $ = id => document.getElementById(id), bar = on => { $('b').parentElement.style.display = on ? '' : 'none' }, stop = (a, b) => { $('t').textContent = a; $('n').textContent = b || ''; $('f').hidden = true; bar(false) }, ask = a => { stop(a); $('f').hidden = false; $('c').focus() }
+$('f').onsubmit = e => { e.preventDefault(); const c = $('c').value.trim(); if (!c) return; history.replaceState(null, '', '#' + encodeURIComponent(c)); run() }
+const phone = () => { const q = new URLSearchParams(location.search).get('v'); if (q) return q === 'phone'; return navigator.userAgentData?.mobile || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) }
+// Started from the home screen of a phone the page has a memory of its own. It keeps the code there, in case the phone leaves away the part of the link after the #
+const HOME = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, NOTE = 'home-walk code', kept = c => { try { if (c === undefined) return HOME && localStorage.getItem(NOTE) || ''; if (!c) localStorage.removeItem(NOTE); else if (HOME) localStorage.setItem(NOTE, c) } catch { /* it asks again next time */ } return '' }
+// a phone goes dark after half a minute without a touch, and then the loading stands still. Some phones allow this only after a tap
+let lamp = false; const awake = () => { if (lamp || document.hidden || !navigator.wakeLock) return; lamp = true; navigator.wakeLock.request('screen').then(l => l.addEventListener('release', () => { lamp = false })).catch(() => { lamp = false }) }
+for (const e of ['touchend', 'visibilitychange']) document.addEventListener(e, awake); document.addEventListener('gesturestart', e => e.preventDefault()); awake()
+const run = async () => {
+  if (!crypto?.subtle) return stop('This browser cannot open the page.', 'Please use a newer browser.')
+  const word = (decodeURIComponent(location.hash.slice(1)) || kept()).trim().toLowerCase(); if (!word) return ask('Please type the code.')
+  $('f').hidden = true; bar(true); $('t').textContent = 'Opening the door'; $('n').textContent = '0 %'; const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
+  let key; const open = async (buf, name) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(buf, 0, 12), additionalData: new TextEncoder().encode(name) }, key, new Uint8Array(buf, 12))
+  try { const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(word), 'PBKDF2', false, ['deriveKey']); key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: raw(LIST.salt), iterations: LIST.turns }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); await open(raw(LIST.test).buffer, 'test'); kept(word) } catch { kept(''); return ask('This code does not fit.') }
+  const kind = phone() ? 'phone' : 'pc'; let store = null
+  // parts are named after what is in them, so after an update only the changed ones are loaded again
+  try { const KEEP = 'home-walk parts', all = new Set(['phone', 'pc', 'sharp'].flatMap(k => LIST[k].parts.map(p => p[0]))); for (const c of await caches.keys()) if (c.startsWith('home-walk') && c !== KEEP) await caches.delete(c); store = await caches.open(KEEP); for (const r of await store.keys()) if (!all.has(r.url.match(/([0-9a-f]+)\.bin/)?.[1])) await store.delete(r) } catch { /* a private window keeps nothing, that is fine */ }
+  // brings one of the locked files, part by part, and tells how far it is
+  const bring = async (what, see) => {
+    const { parts, size } = LIST[what], got = parts.map(() => 0), done = parts.map(() => null); let next = 0
+    const load = async i => {
+      const [name, long] = parts[i], url = `${what}/${name}.bin`
+      for (let go = 0; ; go++) try {
+        const kept = await store?.match(url).catch(() => null), r = kept || await fetch(url); if (!r.ok) throw new Error('status ' + r.status)
+        const out = new Uint8Array(long); let at = 0; const rd = r.body.getReader(); for (;;) { const { done: end, value } = await rd.read(); if (end) break; out.set(value, at); at += value.length; got[i] = at; see?.(got.reduce((a, b) => a + b, 0), size) }
+        if (at !== long) throw new Error('short'); if (!kept && store) await store.put(url, new Response(out.slice().buffer)).catch(() => {}); done[i] = await open(out.buffer, name); return
+      } catch (e) { got[i] = 0; if (go === 3) throw e; await store?.delete(url).catch(() => {}); await new Promise(r => setTimeout(r, 800 * (go + 1))) }
+    }
+    const line = async () => { while (next < parts.length) await load(next++) }; await Promise.all([line(), line(), line()]); return done
+  }
+  let done; try { done = await bring(kind, (s, size) => { $('b').style.width = s / size * 100 + '%'; $('n').textContent = Math.min(100, Math.floor(s / size * 100)) + ' %   ' + (s / 1e6).toFixed(0) + ' of ' + (size / 1e6).toFixed(0) + ' MB' }) } catch { return stop('The connection was lost.', 'Please open the link again. What is already here is kept.') }
+  $('t').textContent = 'Coming in'; await new Promise(r => setTimeout(r, 60))
+  if (kind === 'phone') {
+    // sharper pictures of wood and stone: the walk asks for them when it runs, and decides itself whether this phone can take them
+    window.sharp = async () => new Blob(await bring('sharp')).arrayBuffer()
+    const d = new TextDecoder('utf-16le'); let s = ''; for (let i = 0; i < done.length; i++) { s += d.decode(done[i], { stream: true }); done[i] = null } s += d.decode(); document.open(); document.write(s); document.close()
+    // saved to the home screen of a phone it opens without the browser bars
+    for (const [n, c] of [['theme-color', '#0c0c0e'], ['apple-mobile-web-app-capable', 'yes'], ['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-status-bar-style', 'black-translucent'], ['apple-mobile-web-app-title', 'Home walk']]) { const m = document.createElement('meta'); m.name = n; m.content = c; document.head.append(m) } const i = document.createElement('link'); i.rel = 'apple-touch-icon'; i.href = 'icon.png'; document.head.append(i)
+  } else { const f = document.createElement('iframe'); f.allow = 'fullscreen; autoplay'; f.allowFullscreen = true; f.onload = () => { f.contentWindow.focus() }; f.src = URL.createObjectURL(new Blob(done, { type: 'text/html;charset=utf-16le' })); document.body.append(f); f.focus(); addEventListener('focus', () => f.contentWindow?.focus()) }
+}
+addEventListener('hashchange', () => location.reload()); run()
+</script>
+</body>
+</html>
